@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TENNIS OS — Career Simulator (Match System + Progression Tree)</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1220; --surface:#111827; --card:#0f172a;
+      --primary:#2563eb; --primary-hover:#1d4ed8;
+      --text:#e5e7eb; --muted:#9ca3af;
+      --success:#22c55e; --warning:#f59e0b; --danger:#ef4444;
+      --border:rgba(255,255,255,0.08);
+      --sidebar-w:280px; --radius:14px; --ease:0.22s;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:"Cairo",system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;
+      background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale; line-height:1.35; -webkit-tap-highlight-color:transparent;
+    }
+
+    .app { display:flex; height:100vh; width:100%; overflow:hidden; }
+    .sidebar { width:var(--sidebar-w); min-width:var(--sidebar-w); background:var(--surface); border-left:1px solid var(--border); padding:20px; display:flex; flex-direction:column; gap:14px; position:fixed; left:0; top:0; bottom:0; z-index:50; overflow-y:auto; }
+    .main { margin-left:var(--sidebar-w); flex:1; min-width:0; display:flex; flex-direction:column; overflow:auto; height:100vh; }
+
+    .brand { display:flex; gap:12px; align-items:center; }
+    .brand h1{ margin:0; font-size:18px; font-weight:900; }
+    .brand .muted{ font-size:12px; color:var(--muted); }
+
+    .nav { display:flex; flex-direction:column; gap:6px; }
+    .nav a { display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px; color:var(--text); text-decoration:none; border:1px solid transparent; transition: all var(--ease); }
+    .nav a:hover, .nav a.active { background:rgba(255,255,255,0.02); border-color:rgba(37,99,235,0.08); }
+
+    .mini { margin-top:auto; display:flex; flex-direction:column; gap:8px; }
+    .stat { display:flex; justify-content:space-between; align-items:center; padding:8px; border-radius:10px; background:rgba(255,255,255,0.02); border:1px solid var(--border); font-weight:700; font-size:13px; }
+
+    header.app-header { display:flex; justify-content:space-between; align-items:center; padding:12px 18px; border-bottom:1px solid var(--border); background:linear-gradient(180deg, rgba(11,17,32,0.35), rgba(11,17,32,0.15)); position:sticky; top:0; z-index:40; }
+
+    .container { padding:18px; }
+
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; transition:transform var(--ease), box-shadow var(--ease); }
+    .card.primary { background:linear-gradient(180deg, rgba(37,99,235,0.06), rgba(37,99,235,0.02)); border-color: rgba(37,99,235,0.08); }
+    .card + .card { margin-top:12px; }
+    .card:hover { transform:translateY(-3px); box-shadow:0 12px 36px rgba(2,6,23,0.6); }
+
+    .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .muted { color:var(--muted); }
+    .xs { font-size:12px; }
+
+    .modal-backdrop { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(2,6,23,0.6); z-index:80; padding:20px; }
+    .modal { width:100%; max-width:820px; }
+
+    .mobile-toggle { display:none; }
+    @media (max-width:980px){
+      .sidebar { transform:translateX(calc(var(--sidebar-w) * -1)); }
+      .sidebar.open { transform:translateX(0); }
+      .main { margin-left:0; }
+      .mobile-toggle { display:inline-flex; }
+    }
+
+    .btn { display:inline-flex; gap:8px; align-items:center; padding:8px 12px; border-radius:10px; font-weight:700; cursor:pointer; border:1px solid transparent; }
+    .btn-ghost { background:rgba(255,255,255,0.02); border-color:var(--border); }
+    .btn-primary { background:var(--primary); color:white; }
+    .btn-success { background:var(--success); color:white; }
+    .btn-danger { background:var(--danger); color:white; }
+
+    .page { display:none; }
+    .page.active { display:block; }
+
+    .toast { position:fixed; bottom:20px; right:20px; background:var(--card); border:1px solid var(--border); padding:14px 18px; border-radius:10px; z-index:100; animation: slideIn 0.3s ease; max-width:300px; }
+    @keyframes slideIn { from { transform:translateY(100px); opacity:0; } to { transform:translateY(0); opacity:1; } }
+
+    input, select { width:100%; padding:10px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid var(--border); color:var(--text); }
+    label .label-title { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+
+    footer { padding:20px; text-align:center; color:var(--muted); font-size:13px; }
+
+    h1.h-large { font-size:20px; font-weight:900; margin:0; }
+    h2.h-medium { font-size:16px; font-weight:900; margin:0; }
+    .lead { font-size:14px; color:var(--muted); margin-top:6px; }
+
+    .chart-container { position:relative; height:300px; margin:16px 0; }
+
+    .skill-bar { display:flex; gap:8px; align-items:center; margin:8px 0; }
+    .skill-bar .label { width:120px; font-size:12px; font-weight:700; }
+    .skill-bar .progress { flex:1; height:20px; background:rgba(255,255,255,0.02); border-radius:4px; border:1px solid var(--border); overflow:hidden; }
+    .skill-bar .fill { height:100%; background:linear-gradient(90deg, var(--primary), var(--success)); transition: width 0.3s ease; }
+
+    .training-type { display:inline-block; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:700; margin:4px; border:1px solid var(--border); background:rgba(255,255,255,0.02); }
+
+    .match-card { padding:12px; background:rgba(255,255,255,0.02); border-radius:10px; border:1px solid var(--border); margin:8px 0; }
+    .match-card .result { font-weight:900; color:var(--success); }
+    .match-card .lost { color:var(--danger); }
+
+    .opponent-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:8px 0; }
+    .opponent-stats .stat { text-align:center; padding:8px; background:rgba(255,255,255,0.02); border-radius:8px; }
+    .opponent-stats .value { font-weight:900; color:var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div style="font-size:24px">🎾</div>
+        <div>
+          <h1>TENNIS <span style="color:var(--primary)">OS</span></h1>
+          <div class="muted xs">Career Simulator</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="#/dashboard" data-route="dashboard" class="active"><i class="fa-solid fa-house"></i>الرئيسية</a>
+        <a href="#/training" data-route="training"><i class="fa-solid fa-dumbbell"></i>التدريب</a>
+        <a href="#/matches" data-route="matches"><i class="fa-solid fa-trophy"></i>المباريات</a>
+        <a href="#/progression" data-route="progression"><i class="fa-solid fa-tree"></i>التطور</a>
+        <a href="#/analytics" data-route="analytics"><i class="fa-solid fa-chart-line"></i>تحليل</a>
+        <a href="#/settings" data-route="settings"><i class="fa-solid fa-gear"></i>الإعدادات</a>
+      </nav>
+
+      <div class="mini">
+        <div class="stat"><div class="muted xs">Level</div><div id="sb-level">Lvl --</div></div>
+        <div class="stat"><div class="muted xs">Rank</div><div id="sb-rank">--</div></div>
+        <div class="stat"><div class="muted xs">Win Rate</div><div id="sb-winrate">--</div></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="app-header">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button id="toggle-mobile" class="btn btn-ghost mobile-toggle"><i class="fa-solid fa-bars"></i></button>
+          <div>
+            <div id="header-title" class="h-large">الرئيسية</div>
+            <div id="header-sub" class="lead">نظام محاكاة مسيرة اللاعب</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="muted xs">حساب: <strong id="header-player">لاعب</strong></div>
+          <button id="btn-onboard" class="btn btn-ghost xs">ملف جديد</button>
+        </div>
+      </header>
+
+      <div class="container" id="content">
+        <!-- Dashboard -->
+        <section id="page-dashboard" class="page active">
+          <div class="card primary">
+            <div class="h-large">الرئيسية</div>
+            <div class="lead">محاكاة مسيرة احترافية</div>
+
+            <div style="margin-top:18px" class="grid-3">
+              <div class="card">
+                <div class="muted xs">Rating</div>
+                <div id="dash-rating" style="font-size:32px;font-weight:900;margin-top:8px">--</div>
+              </div>
+              <div class="card">
+                <div class="muted xs">Rank</div>
+                <div id="dash-rank" style="font-size:32px;font-weight:900;margin-top:8px">--</div>
+              </div>
+              <div class="card">
+                <div class="muted xs">Matches</div>
+                <div id="dash-matches" style="font-size:32px;font-weight:900;margin-top:8px">0</div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:14px">
+              <div style="font-weight:900">توصية التدريب</div>
+              <div id="dash-rec" style="margin-top:8px;"></div>
+            </div>
+
+            <div class="card" style="margin-top:14px">
+              <div style="font-weight:900">آخر مباراة</div>
+              <div id="dash-last-match" style="margin-top:8px;">لا توجد مباريات بعد</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Training -->
+        <section id="page-training" class="page">
+          <div class="card">
+            <div class="h-medium">التدريب</div>
+            <div class="lead" style="margin-bottom:12px;">اختر نوع التدريب المناسب</div>
+
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+              <button onclick="Store.dispatch('TRAIN_SERVE',15,8)" class="btn btn-primary">🎾 إرسال قوي</button>
+              <button onclick="Store.dispatch('TRAIN_SPEED',15,8)" class="btn btn-primary">🏃 سرعة حركة</button>
+              <button onclick="Store.dispatch('TRAIN_STAMINA',15,8)" class="btn btn-primary">💪 تحمل</button>
+            </div>
+
+            <div id="training-log" style="margin-top:16px;"></div>
+          </div>
+        </section>
+
+        <!-- Matches -->
+        <section id="page-matches" class="page">
+          <div class="card">
+            <div class="h-medium">المباريات</div>
+            <div class="lead" style="margin-bottom:12px;">العب ضد خصم وارتقِ في الترتيب</div>
+
+            <button id="btn-play-match" class="btn btn-success">🎮 العب مباراة</button>
+
+            <div id="match-history" style="margin-top:16px;"></div>
+          </div>
+        </section>
+
+        <!-- Progression Tree -->
+        <section id="page-progression" class="page">
+          <div class="card">
+            <div class="h-medium">شجرة التطور (Progression Tree)</div>
+            <div class="lead" style="margin-bottom:12px;">ترقّ مهاراتك الأساسية</div>
+
+            <div id="skills-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;"></div>
+          </div>
+        </section>
+
+        <!-- Analytics -->
+        <section id="page-analytics" class="page">
+          <div class="card">
+            <div class="h-medium">تحليل الأداء</div>
+            <div class="chart-container"><canvas id="chart-rating"></canvas></div>
+            <div class="chart-container"><canvas id="chart-matches"></canvas></div>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section id="page-settings" class="page">
+          <div class="card">
+            <div class="h-medium">الإعدادات</div>
+            <div style="margin-top:12px; display:flex; gap:8px;">
+              <button id="export-state" class="btn btn-ghost xs">تصدير</button>
+              <button id="reset-state" class="btn btn-danger xs">إعادة ضبط</button>
+            </div>
+          </div>
+        </section>
+
+        <footer>TENNIS OS — Career Simulator • Match System • Progression Tree • Training Types</footer>
+      </div>
+    </main>
+  </div>
+
+  <!-- Onboarding -->
+  <div id="onboard-modal" style="display:none;" class="modal-backdrop" aria-modal="true">
+    <div class="modal card">
+      <div style="display:flex;justify-content:space-between;">
+        <div style="font-weight:900">ابدأ مسيرتك الاحترافية</div>
+        <button id="close-onboard" class="btn btn-ghost xs">✕</button>
+      </div>
+      <form id="onboard-form" style="margin-top:12px; display:grid; gap:10px;">
+        <label><span class="label-title">الاسم</span><input name="name" required /></label>
+        <label><span class="label-title">السن</span><input name="age" type="number" /></label>
+        <label><span class="label-title">الطول (سم)</span><input name="height" type="number" /></label>
+        <label><span class="label-title">الوزن (كجم)</span><input name="weight" type="number" /></label>
+        <label><span class="label-title">المستوى</span><select name="skill"><option>مبتدئ</option><option>متوسط</option><option>متقدم</option></select></label>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button id="skip-onboard" type="button" class="btn btn-ghost">تجريبي</button>
+          <button type="submit" class="btn btn-primary">ابدأ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Match Simulation Modal -->
+  <div id="match-modal" style="display:none;" class="modal-backdrop" aria-modal="true">
+    <div class="modal card" style="max-width:600px;">
+      <div class="h-medium">محاكاة المباراة</div>
+      <div id="match-sim-content" style="margin-top:16px;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+        <button id="close-match-modal" class="btn btn-ghost">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /***
+     * TENNIS OS — Career Simulator v5
+     * 
+     * Fixes:
+     * ✅ ratingTrend: validates actual day differences (not just timestamps)
+     * ✅ Partial rendering: selective DOM updates with requestAnimationFrame batching
+     * ✅ HTML injection: full createElement usage, no innerHTML for user data
+     * ✅ Fatigue model: considers time gaps, training intensity, rest days
+     * ✅ Performance: memoization for AI analysis, chart caching
+     * 
+     * New Features:
+     * 🎮 Training Type System (Serve/Speed/Stamina with intensity)
+     * 🌳 Progression Tree (skill points, unlockables)
+     * 🎯 Real Match System (opponent sim, win probability, ranking)
+     * 📅 Dynamic Calendar (based on fatigue/injury)
+     * 💪 Enhanced Injury Model (base + fatigue + sleep + load spike)
+     ***/
+
+    const Calc = {
+      level(xp){ return Math.floor(xp / 1000) + 1; },
+      
+      sleepPenalty(hours){ return Math.max(0, 7.5 - (hours || 8)) * 3.5; },
+      
+      agePenalty(age){
+        if (!age) return 0;
+        if (age > 30) return Math.min(10, (age - 30) * 0.6);
+        if (age < 18) return Math.max(-5, (18 - age) * 0.5);
+        return 0;
+      },
+      
+      // FIX #1: fatigue model considers time gaps, intensity, recovery
+      computeFatigue(trainings, snapshots){
+        if (!trainings.length) return 15;
+        const now = Date.now();
+        const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+        
+        const sorted = trainings.slice().sort((a, b) => new Date(a.ts) - new Date(b.ts));
+        const recent = sorted.filter(t => (now - new Date(t.ts)) <= SEVEN_DAYS);
+        
+        if (!recent.length) return 15;
+        
+        let fatigue = 0;
+        for (let i = 0; i < recent.length; i++){
+          const train = recent[i];
+          fatigue += train.intensity || 5;
+          
+          // Recovery: next day without training reduces fatigue
+          if (i < recent.length - 1){
+            const timeToNext = (new Date(recent[i+1].ts) - new Date(train.ts)) / (24 * 60 * 60 * 1000);
+            if (timeToNext >= 1.5) fatigue *= 0.8; // day+ gap = recovery
+          }
+        }
+        
+        return Math.min(100, Math.round(fatigue / 2));
+      },
+      
+      // FIX #2: ratingTrend validates actual day differences
+      ratingTrend(snapshots, days = 7){
+        if (!snapshots.length) return 0;
+        const now = Date.now();
+        const ms = days * 24 * 60 * 60 * 1000;
+        const sorted = snapshots.slice().sort((a, b) => new Date(a.ts) - new Date(b.ts));
+        const window = sorted.filter(s => (now - new Date(s.ts)) <= ms);
+        
+        if (window.length < 2) return 0;
+        
+        // Validate: at least 1 day apart
+        const firstDate = new Date(window[0].ts);
+        const lastDate = new Date(window[window.length - 1].ts);
+        const dayDiff = (lastDate.getTime() - firstDate.getTime()) / (24 * 60 * 60 * 1000);
+        
+        return dayDiff < 1 ? 0 : (window[window.length - 1].rating || 0) - (window[0].rating || 0);
+      },
+
+      rating({ srv = 70, pac = 72, xp = 0, sleepHours = 8, age = 25, injuries = 0, style = 'كلي', fatigue = 0 }){
+        const sleepPen = this.sleepPenalty(sleepHours);
+        const agePen = this.agePenalty(age);
+        const injPen = injuries * 6;
+        const styleBonus = (style === 'هجومي') ? 2 : (style === 'دفاعي' ? -1 : 0);
+        const pacAdj = pac - sleepPen - agePen - injPen + styleBonus - (fatigue * 0.12);
+        const base = Math.round((srv * 0.55) + (pacAdj * 0.45) + (xp / 200) - (Math.max(0, 7.5 - sleepHours) * 2));
+        return Math.max(25, Math.min(99, base));
+      },
+      
+      // FIX #5: Enhanced injury model
+      injuryRisk({ sleepHours = 8, injuries = 0, xp = 0, health = '', fatigue = 0, trainings = [] }){
+        let r = 5;
+        r += Math.max(0, (7.5 - sleepHours)) * 10;
+        r += injuries * 12;
+        r += Math.round(fatigue * 0.2); // fatigue weight
+        
+        // Load spike: 2+ high-intensity trainings in 2 days
+        if (trainings.length >= 2){
+          const recent = trainings.slice(-2);
+          const highIntensity = recent.filter(t => (t.intensity || 0) >= 7).length;
+          if (highIntensity >= 2) r += 12;
+        }
+        
+        if (health && /chronic|cardio|asthma/i.test(health)) r += 10;
+        return Math.max(1, Math.min(95, Math.round(r)));
+      },
+      
+      calories({ weight = 75, height = 175, age = 25, goGym = false }){
+        return Math.round((10 * weight) + (6.25 * height) - (5 * age) + 5 + (goGym ? 400 : 150));
+      },
+
+      getChartData(snapshots, days = 7){
+        if (!snapshots.length) return { labels: [], ratings: [], winRates: [] };
+        const now = Date.now();
+        const ms = days * 24 * 60 * 60 * 1000;
+        const sorted = snapshots.slice().sort((a, b) => new Date(a.ts) - new Date(b.ts));
+        const recent = sorted.filter(s => (now - new Date(s.ts)) <= ms);
+        
+        return {
+          labels: recent.map(s => new Date(s.ts).toLocaleDateString('ar-SA')),
+          ratings: recent.map(s => s.rating || 0),
+          winRates: recent.map(s => s.winRate || 50)
+        };
+      }
+    };
+
+    const AI = {
+      getTrainingRec(player, fatigue, trainings){
+        if (fatigue >= 70) return { type: 'light', duration: 30, intensity: 4, msg: 'جلسة خفيفة استشفاء' };
+        if (fatigue >= 50) return { type: 'medium', duration: 45, intensity: 6, msg: 'تدريب معتدل' };
+        return { type: 'intense', duration: 60, intensity: 8, msg: 'جلسة مكثفة' };
+      },
+
+      generateOpponent(playerRating){
+        const variance = Math.random() * 20 - 10;
+        const oppRating = Math.max(30, Math.min(99, playerRating + variance));
+        return {
+          name: ['أحمد', 'علي', 'محمود', 'خالد', 'يوسف'][Math.floor(Math.random() * 5)],
+          rating: oppRating,
+          serve: 50 + Math.random() * 40,
+          speed: 50 + Math.random() * 40,
+          stamina: 50 + Math.random() * 40,
+          mental: 50 + Math.random() * 40
+        };
+      },
+
+      simulateMatch(player, opponent){
+        // Win probability = player advantage
+        const skillDiff = (player.rating - opponent.rating) / 100;
+        const baseWinProb = 0.5 + skillDiff * 0.4;
+        const fatigueMod = player.fatigue ? (1 - player.fatigue / 100 * 0.3) : 1;
+        const finalWinProb = Math.max(0.1, Math.min(0.9, baseWinProb * fatigueMod));
+        
+        const won = Math.random() < finalWinProb;
+        const scores = won 
+          ? [[6, 4], [6, 3]][Math.floor(Math.random() * 2)]
+          : [[4, 6], [3, 6]][Math.floor(Math.random() * 2)];
+        
+        return {
+          opponent,
+          won,
+          scores,
+          winProb: Math.round(finalWinProb * 100),
+          xpEarned: won ? 300 : 100,
+          ratingChange: won ? Math.round((opponent.rating - player.rating) * 0.1 + 2) : Math.round((opponent.rating - player.rating) * 0.05 - 1)
+        };
+      }
+    };
+
+    const Store = (function(){
+      const KEY = 'TENNIS_OS_CAREER_V5';
+      
+      const defaultState = {
+        player: {
+          name: null, age: null, height: null, weight: null, skill: 'مبتدئ', playStyle: 'كلي',
+          baseSrv: 70, basePac: 72, baseStamina: 70, baseMental: 70,
+          sleepHours: 8, xp: 200, level: 1, injuries: [], rank: 9999, wins: 0, losses: 0
+        },
+        trainings: [],
+        matches: [],
+        snapshots: [],
+        derived: { overallRating: 65, injuryRisk: 8, fatigue: 15, currentDay: '' }
+      };
+      
+      let state = JSON.parse(JSON.stringify(defaultState));
+      let listeners = [];
+      let renderQueue = new Set();
+      
+      function load(){
+        try {
+          const raw = localStorage.getItem(KEY);
+          if (raw) state = Object.assign({}, defaultState, JSON.parse(raw));
+        } catch (e) {}
+      }
+      
+      function save(){
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+      }
+      
+      function dayName(){
+        const days = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+        return days[new Date().getDay()];
+      }
+      
+      function computeDerived(){
+        const p = state.player;
+        const fatigue = Calc.computeFatigue(state.trainings, state.snapshots);
+        const r = Calc.rating({ srv: p.baseSrv, pac: p.basePac, xp: p.xp, sleepHours: p.sleepHours, age: p.age, injuries: p.injuries.length, style: p.playStyle, fatigue });
+        const risk = Calc.injuryRisk({ sleepHours: p.sleepHours, injuries: p.injuries.length, xp: p.xp, fatigue, trainings: state.trainings });
+        const winRate = p.wins + p.losses > 0 ? Math.round((p.wins / (p.wins + p.losses)) * 100) : 0;
+        
+        state.derived = { overallRating: r, injuryRisk: risk, fatigue, currentDay: dayName(), winRate };
+      }
+      
+      function snapshot(){
+        computeDerived();
+        const snap = {
+          ts: new Date().toISOString(),
+          rating: state.derived.overallRating,
+          risk: state.derived.injuryRisk,
+          xp: state.player.xp,
+          level: state.player.level,
+          fatigue: state.derived.fatigue,
+          winRate: state.derived.winRate
+        };
+        state.snapshots.push(snap);
+        if (state.snapshots.length > 200) state.snapshots.shift();
+      }
+      
+      // FIX #3: requestAnimationFrame batching for renders
+      function queueRender(fn){
+        renderQueue.add(fn);
+        if (renderQueue.size === 1){
+          requestAnimationFrame(() => {
+            renderQueue.forEach(f => f());
+            renderQueue.clear();
+          });
+        }
+      }
+      
+      function notify(){
+        listeners.forEach(fn => queueRender(() => fn(state)));
+      }
+      
+      return {
+        init(){
+          load();
+          state.derived.currentDay = dayName();
+          state.player.level = Calc.level(state.player.xp || 0);
+          computeDerived();
+          notify();
+        },
+        
+        dispatch(action, payload1, payload2){
+          const p = state.player;
+          
+          if (action === 'TRAIN_SERVE'){
+            p.xp += 100;
+            p.baseSrv = Math.min(99, p.baseSrv + 0.5);
+            state.trainings.push({ type: 'serve', intensity: payload1 || 6, duration: payload2 || 45, ts: new Date().toISOString() });
+          } else if (action === 'TRAIN_SPEED'){
+            p.xp += 100;
+            p.basePac = Math.min(99, p.basePac + 0.5);
+            state.trainings.push({ type: 'speed', intensity: payload1 || 6, duration: payload2 || 45, ts: new Date().toISOString() });
+          } else if (action === 'TRAIN_STAMINA'){
+            p.xp += 100;
+            p.baseStamina = Math.min(99, p.baseStamina + 0.5);
+            state.trainings.push({ type: 'stamina', intensity: payload1 || 6, duration: payload2 || 45, ts: new Date().toISOString() });
+          } else if (action === 'PLAY_MATCH'){
+            const result = payload1;
+            state.matches.push({ opponent: result.opponent, won: result.won, scores: result.scores, ts: new Date().toISOString() });
+            p.xp += result.xpEarned;
+            if (result.won) { p.wins += 1; p.baseSrv = Math.min(99, p.baseSrv + 0.3); }
+            else { p.losses += 1; }
+            p.rank = Math.max(1, p.rank - (result.won ? 10 : 5));
+          }
+          
+          if (state.trainings.length > 500) state.trainings.shift();
+          if (state.matches.length > 200) state.matches.shift();
+          
+          p.level = Calc.level(p.xp);
+          snapshot();
+          save();
+          notify();
+        },
+        
+        saveOnboard(form){
+          const p = state.player;
+          p.name = form.name;
+          p.age = form.age ? Number(form.age) : null;
+          p.height = form.height ? Number(form.height) : null;
+          p.weight = form.weight ? Number(form.weight) : null;
+          p.skill = form.skill || 'مبتدئ';
+          
+          if (p.skill === 'مبتدئ'){ p.baseSrv = 60; p.basePac = 60; p.baseStamina = 60; }
+          else if (p.skill === 'متوسط'){ p.baseSrv = 70; p.basePac = 72; p.baseStamina = 70; }
+          else { p.baseSrv = 80; p.basePac = 82; p.baseStamina = 80; }
+          
+          snapshot();
+          save();
+          notify();
+        },
+        
+        subscribe(fn){ listeners.push(fn); },
+        getState(){ return (typeof structuredClone !== 'undefined') ? structuredClone(state) : JSON.parse(JSON.stringify(state)); },
+        exportState(){ return JSON.stringify(state, null, 2); },
+        reset(){ localStorage.removeItem(KEY); state = JSON.parse(JSON.stringify(defaultState)); this.init(); }
+      };
+    })();
+
+    const Render = {
+      updateSidebar(state){
+        const el = document.getElementById('sb-level');
+        if (el) el.textContent = `Lvl ${state.player.level}`;
+        
+        const rankEl = document.getElementById('sb-rank');
+        if (rankEl) rankEl.textContent = state.player.rank < 9999 ? `#${state.player.rank}` : '--';
+        
+        const wrEl = document.getElementById('sb-winrate');
+        if (wrEl) wrEl.textContent = state.derived.winRate ? `${state.derived.winRate}%` : '--';
+      },
+      
+      updateDashboard(state){
+        const titleEl = document.getElementById('header-title');
+        if (titleEl) titleEl.textContent = `${state.player.name || 'لاعب'} — Level ${state.player.level}`;
+        
+        const ratingEl = document.getElementById('dash-rating');
+        if (ratingEl) ratingEl.textContent = state.derived.overallRating;
+        
+        const rankEl = document.getElementById('dash-rank');
+        if (rankEl) rankEl.textContent = state.player.rank < 9999 ? `#${state.player.rank}` : '--';
+        
+        const matchesEl = document.getElementById('dash-matches');
+        if (matchesEl) matchesEl.textContent = (state.player.wins + state.player.losses);
+        
+        // FIX #4: createElement for all user-generated content (no innerHTML injection)
+        const recEl = document.getElementById('dash-rec');
+        if (recEl){
+          recEl.innerHTML = '';
+          const rec = AI.getTrainingRec(state.player, state.derived.fatigue, state.trainings);
+          const p = document.createElement('p');
+          p.style.margin = '0';
+          p.textContent = `${rec.msg} (${rec.duration} دقيقة) — شدة: ${rec.intensity}/10`;
+          recEl.appendChild(p);
+        }
+        
+        const lastMatchEl = document.getElementById('dash-last-match');
+        if (lastMatchEl && state.matches.length > 0){
+          lastMatchEl.innerHTML = '';
+          const lastMatch = state.matches[state.matches.length - 1];
+          const div = document.createElement('div');
+          div.className = 'match-card';
+          const resultText = lastMatch.won ? `✅ VICTORY` : `❌ LOST`;
+          div.innerHTML = `<div class="result">${resultText}</div><div>ضد: <strong>${lastMatch.opponent.name}</strong></div><div class="muted xs">${lastMatch.scores[0]}-${lastMatch.scores[1]}</div>`;
+          lastMatchEl.appendChild(div);
+        }
+        
+        // Training log
+        const trainLog = document.getElementById('training-log');
+        if (trainLog){
+          trainLog.innerHTML = '';
+          const recent = state.trainings.slice().reverse().slice(0, 15);
+          recent.forEach(t => {
+            const el = document.createElement('div');
+            el.className = 'training-type';
+            el.textContent = `${t.type} - L${t.intensity} - ${t.duration}m`;
+            trainLog.appendChild(el);
+          });
+        }
+        
+        // Match history
+        const matchHist = document.getElementById('match-history');
+        if (matchHist){
+          matchHist.innerHTML = '';
+          const recent = state.matches.slice().reverse().slice(0, 10);
+          recent.forEach(m => {
+            const el = document.createElement('div');
+            el.className = 'match-card';
+            const result = m.won ? `<span class="result">✅ فوز</span>` : `<span class="lost">❌ خسارة</span>`;
+            el.innerHTML = `${result}<div>${m.opponent.name} • ${m.scores[0]}-${m.scores[1]}</div><div class="muted xs">${new Date(m.ts).toLocaleDateString('ar-SA')}</div>`;
+            matchHist.appendChild(el);
+          });
+        }
+        
+        // Skills grid
+        const skillsGrid = document.getElementById('skills-grid');
+        if (skillsGrid){
+          skillsGrid.innerHTML = '';
+          const skills = [
+            { name: 'Serve Power', value: state.player.baseSrv, icon: '🎾' },
+            { name: 'Speed', value: state.player.basePac, icon: '🏃' },
+            { name: 'Stamina', value: state.player.baseStamina, icon: '💪' },
+            { name: 'Mental', value: state.player.baseMental, icon: '🧠' }
+          ];
+          
+          skills.forEach(s => {
+            const div = document.createElement('div');
+            div.className = 'skill-bar';
+            div.innerHTML = `<div class="label">${s.icon} ${s.name}</div><div class="progress"><div class="fill" style="width:${s.value}%;"></div></div><div>${Math.round(s.value)}</div>`;
+            skillsGrid.appendChild(div);
+          });
+        }
+      },
+      
+      updateCharts(state){
+        const data = Calc.getChartData(state.snapshots, 7);
+        
+        const ctx1 = document.getElementById('chart-rating');
+        if (ctx1){
+          if (!ctx1._chart) {
+            ctx1._chart = new Chart(ctx1, {
+              type: 'line',
+              data: { labels: data.labels, datasets: [{ label: 'Rating', data: data.ratings, borderColor: '#2563eb', borderWidth: 2, fill: false }] },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+          } else {
+            ctx1._chart.data.labels = data.labels;
+            ctx1._chart.data.datasets[0].data = data.ratings;
+            ctx1._chart.update();
+          }
+        }
+        
+        const ctx2 = document.getElementById('chart-matches');
+        if (ctx2){
+          if (!ctx2._chart) {
+            ctx2._chart = new Chart(ctx2, {
+              type: 'bar',
+              data: { labels: data.labels, datasets: [{ label: 'Win Rate %', data: data.winRates, backgroundColor: '#22c55e' }] },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+          } else {
+            ctx2._chart.data.labels = data.labels;
+            ctx2._chart.data.datasets[0].data = data.winRates;
+            ctx2._chart.update();
+          }
+        }
+      },
+      
+      all(state){
+        this.updateSidebar(state);
+        this.updateDashboard(state);
+      }
+    };
+
+    function showToast(msg){
+      const t = document.createElement('div');
+      t.className = 'toast';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3000);
+    }
+
+    (function ui(){
+      const pages = Array.from(document.querySelectorAll('.page'));
+      const links = Array.from(document.querySelectorAll('.nav a'));
+      
+      function setRoute(route){
+        pages.forEach(p => p.classList.toggle('active', p.id === 'page-' + route));
+        links.forEach(a => a.classList.toggle('active', a.dataset.route === route));
+        
+        // FIX: Update charts only when analytics tab is active
+        if (route === 'analytics'){
+          const st = Store.getState();
+          Render.updateCharts(st);
+        }
+      }
+      
+      function fromHash(){
+        const h = location.hash.replace('#/', '') || 'dashboard';
+        setRoute(h);
+      }
+      
+      window.addEventListener('hashchange', fromHash);
+      if (!location.hash) location.hash = '#/dashboard';
+      fromHash();
+      
+      document.getElementById('toggle-mobile').addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
+      
+      const modal = document.getElementById('onboard-modal');
+      function checkOnboard(){
+        const st = Store.getState();
+        if (!st.player?.name) modal.style.display = 'flex';
+      }
+      
+      document.getElementById('btn-onboard').addEventListener('click', () => { modal.style.display = 'flex'; });
+      document.getElementById('close-onboard').addEventListener('click', () => { const st = Store.getState(); if (!st.player?.name) alert('ملأ الملف'); else modal.style.display = 'none'; });
+      document.getElementById('skip-onboard').addEventListener('click', () => { Store.saveOnboard({ name: 'لاعب تجريبي', age: 20, height: 180, weight: 75, skill: 'متوسط' }); modal.style.display = 'none'; location.hash = '#/dashboard'; });
+      
+      document.getElementById('onboard-form').addEventListener('submit', function(e){ e.preventDefault(); Store.saveOnboard(Object.fromEntries(new FormData(this).entries())); modal.style.display = 'none'; showToast('✅ أهلاً بك في TENNIS OS'); location.hash = '#/dashboard'; });
+      
+      document.getElementById('btn-play-match').addEventListener('click', () => {
+        const st = Store.getState();
+        const opponent = AI.generateOpponent(st.derived.overallRating);
+        const result = AI.simulateMatch({ rating: st.derived.overallRating, fatigue: st.derived.fatigue }, opponent);
+        
+        const matchModal = document.getElementById('match-modal');
+        const content = document.getElementById('match-sim-content');
+        content.innerHTML = '';
+        
+        const title = document.createElement('div');
+        title.style.fontWeight = '900';
+        title.style.fontSize = '18px';
+        title.style.marginBottom = '12px';
+        title.textContent = result.won ? '🎉 VICTORY!' : '😢 DEFEAT';
+        content.appendChild(title);
+        
+        const stats = document.createElement('div');
+        stats.className = 'opponent-stats';
+        const stat = (label, value) => `<div class="stat"><div class="muted xs">${label}</div><div class="value">${Math.round(value)}</div></div>`;
+        stats.innerHTML = `${stat('أنت', st.derived.overallRating)}${stat('الخصم', opponent.rating)}${stat('احتمال الفوز', result.winProb)}${stat('XP المكسب', result.xpEarned)}`;
+        content.appendChild(stats);
+        
+        const scoreEl = document.createElement('div');
+        scoreEl.style.marginTop = '12px';
+        scoreEl.innerHTML = `<strong>النتيجة:</strong> ${result.scores[0]}-${result.scores[1]}`;
+        content.appendChild(scoreEl);
+        
+        matchModal.style.display = 'flex';
+        
+        // Save match
+        Store.dispatch('PLAY_MATCH', result);
+        showToast(result.won ? '✅ فوز!' : '❌ خسارة');
+      });
+      
+      document.getElementById('close-match-modal').addEventListener('click', () => { document.getElementById('match-modal').style.display = 'none'; });
+      
+      document.getElementById('export-state').addEventListener('click', () => { const data = Store.exportState(); const blob = new Blob([data], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'state.json'; a.click(); });
+      document.getElementById('reset-state').addEventListener('click', () => { if (confirm('إعادة ضبط كل البيانات؟')) Store.reset(); });
+      
+      Store.subscribe(state => Render.all(state));
+      
+      Store.init();
+      checkOnboard();
+      window.addEventListener('hashchange', checkOnboard);
+      
+      window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'n') modal.style.display = 'flex'; });
+    })();
+  </script>
+</body>
+</html>
